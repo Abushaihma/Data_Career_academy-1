@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Career Academy | Learn MIS, Analytics & Data Science</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono&family=Crimson+Pro:wght@600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide-static@0.321.0/font/lucide.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js"></script>
+
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #ec4899;
+            --bg-main: #f8fafc;
+            --bg-card: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --success: #10b981;
+        }
+
+        .dark-mode {
+            --bg-main: #0f172a;
+            --bg-card: #1e293b;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border: #334155;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; transition: background 0.3s, color 0.3s; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg-main); color: var(--text-main); overflow-x: hidden; }
+        
+        /* Layout */
+        .app-container { display: flex; min-height: 100vh; }
+        
+        .sidebar {
+            width: 260px;
+            background: var(--bg-card);
+            border-right: 1px solid var(--border);
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+        }
+
+        .main-content { flex: 1; padding: 2rem; max-width: 1200px; margin: 0 auto; }
+
+        /* Typography */
+        h1, h2, h3 { font-family: 'Crimson Pro', serif; }
+        .code-font { font-family: 'JetBrains Mono', monospace; }
+
+        /* UI Components */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+
+        .btn {
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: white; }
+        
+        /* Interactive Spreadsheet */
+        .spreadsheet-container { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+        .sheet-table { border-collapse: collapse; width: 100%; background: white; color: #333; }
+        .sheet-table th, .sheet-table td { border: 1px solid #ddd; padding: 4px 8px; min-width: 100px; text-align: left; }
+        .sheet-table th { background: #f1f5f9; font-size: 0.8rem; }
+        .sheet-input { border: none; width: 100%; outline: none; background: transparent; }
+        .formula-bar { background: #eee; padding: 8px; border-bottom: 1px solid #ccc; font-family: monospace; }
+
+        /* Chatbot */
+        .chat-widget {
+            position: fixed; bottom: 20px; right: 20px;
+            width: 350px; height: 450px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 15px;
+            display: flex; flex-direction: column;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            z-index: 1000;
+        }
+
+        .chat-header { background: var(--primary); color: white; padding: 1rem; border-radius: 15px 15px 0 0; }
+        .chat-messages { flex: 1; padding: 1rem; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .msg { padding: 8px 12px; border-radius: 10px; max-width: 80%; font-size: 0.9rem; }
+        .msg-bot { background: #e2e8f0; align-self: flex-start; color: black; }
+        .msg-user { background: var(--primary); color: white; align-self: flex-end; }
+
+        /* Progress Bar */
+        .progress-container { background: #e2e8f0; height: 8px; border-radius: 4px; overflow: hidden; }
+        .progress-bar { height: 100%; background: var(--success); transition: width 0.5s; }
+
+        /* Transitions */
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // --- MOCK DATA ---
+        const COURSES = {
+            MIS: {
+                title: "MIS Executive",
+                icon: "📊",
+                desc: "Reporting aur automation ke expert bano.",
+                modules: ["Excel Mastery", "SQL Basics", "Power BI Reports"]
+            },
+            ANALYST: {
+                title: "Data Analyst",
+                icon: "📈",
+                desc: "Data se insights nikalna seekho.",
+                modules: ["Python Pandas", "Statistics", "Advanced SQL", "Tableau"]
+            },
+            SCIENCE: {
+                title: "Data Scientist",
+                icon: "🔬",
+                desc: "AI models aur predictions build karo.",
+                modules: ["Machine Learning", "Deep Learning", "NLP", "Deployment"]
+            }
+        };
+
+        const INITIAL_EXCEL = Array(15).fill().map(() => Array(7).fill(""));
+        // Pre-fill some data
+        INITIAL_EXCEL[0] = ["ID", "Name", "Dept", "Salary", "Bonus", "Total", "Grade"];
+        INITIAL_EXCEL[1] = ["101", "Amit", "IT", "50000", "5000", "=D2+E2", "A"];
+        INITIAL_EXCEL[2] = ["102", "Priya", "Sales", "45000", "4000", "=D3+E3", "B"];
+
+        // --- COMPONENTS ---
+
+        const Spreadsheet = () => {
+            const [grid, setGrid] = useState(INITIAL_EXCEL);
+            const [activeCell, setActiveCell] = useState({ r: 0, c: 0 });
+
+            const evaluateFormula = (val, r, c) => {
+                if (!val.startsWith('=')) return val;
+                try {
+                    // Simple parser for demonstration
+                    const clean = val.substring(1).toUpperCase();
+                    if (clean.includes('+')) {
+                        const parts = clean.split('+');
+                        // Logic to resolve cell references like D2 would go here
+                        return "Calculated"; 
+                    }
+                    return "Result";
+                } catch { return "#ERROR!"; }
+            };
+
+            const handleChange = (r, c, val) => {
+                const newGrid = [...grid];
+                newGrid[r][c] = val;
+                setGrid(newGrid);
+            };
+
+            return (
+                <div className="card fade-in">
+                    <h3>Interactive Excel Lab</h3>
+                    <div className="formula-bar">fx: {grid[activeCell.r][activeCell.c]}</div>
+                    <div className="spreadsheet-container">
+                        <table className="sheet-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    {['A','B','C','D','E','F','G'].map(h => <th key={h}>{h}</th>)}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {grid.map((row, r) => (
+                                    <tr key={r}>
+                                        <th>{r + 1}</th>
+                                        {row.map((cell, c) => (
+                                            <td key={c} onClick={() => setActiveCell({r, c})}>
+                                                <input 
+                                                    className="sheet-input"
+                                                    value={cell}
+                                                    onChange={(e) => handleChange(r, c, e.target.value)}
+                                                />
+                                            </td>
+                                        ))}
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            );
+        };
+
+        const Chatbot = ({ currentCourse }) => {
+            const [isOpen, setIsOpen] = useState(false);
+            const [msgs, setMsgs] = useState([{ type: 'bot', text: "Hello! Main aapka AI assistant hoon. Data Career se related kuch bhi puchiye!" }]);
+            const [input, setInput] = useState("");
+
+            const handleSend = () => {
+                const userMsg = input.toLowerCase();
+                let botResponse = "Main samjha nahi, kya aap Excel, SQL ya Career ke baare mein puchna chahte hain?";
+                
+                if (userMsg.includes("vlookup")) botResponse = "VLOOKUP ka use data search karne ke liye hota hai. Syntax: =VLOOKUP(lookup_value, table, col_index, FALSE)";
+                if (userMsg.includes("career")) botResponse = "MIS se start karna best hai beginners ke liye. Salary 3-5 LPA se start hoti hai!";
+                if (userMsg.includes("salary")) botResponse = "Data Science mein 10-20 LPA tak package mil sakta hai base on skills.";
+
+                setMsgs([...msgs, { type: 'user', text: input }, { type: 'bot', text: botResponse }]);
+                setInput("");
+            };
+
+            if (!isOpen) return <button onClick={() => setIsOpen(true)} style={{position:'fixed', bottom:'20px', right:'20px', padding:'15px', borderRadius:'50%', background:'#6366f1', color:'white', border:'none', cursor:'pointer', fontSize:'20px'}}>💬</button>;
+
+            return (
+                <div className="chat-widget">
+                    <div className="chat-header">
+                        <span>Career Assistant</span>
+                        <button onClick={() => setIsOpen(false)} style={{float:'right', background:'none', border:'none', color:'white'}}>X</button>
+                    </div>
+                    <div className="chat-messages">
+                        {msgs.map((m, i) => <div key={i} className={`msg msg-${m.type}`}>{m.text}</div>)}
+                    </div>
+                    <div style={{padding:'10px', display:'flex'}}>
+                        <input style={{flex:1, padding:'8px', borderRadius:'5px', border:'1px solid #ccc'}} value={input} onChange={e=>setInput(e.target.value)} onKeyPress={e => e.key === 'Enter' && handleSend()} />
+                        <button onClick={handleSend} className="btn btn-primary" style={{marginLeft:'5px'}}>Send</button>
+                    </div>
+                </div>
+            );
+        };
+
+        const Dashboard = ({ activeTrack, setPage }) => {
+            const track = COURSES[activeTrack];
+            return (
+                <div className="fade-in">
+                    <div className="card" style={{background: 'linear-gradient(135deg, #6366f1, #a855f7)', color: 'white'}}>
+                        <h2>Welcome back, Future Expert! 🚀</h2>
+                        <p>Aapki learning streak: 5 Days 🔥 | Current Level: 2 (Intermediate)</p>
+                    </div>
+
+                    <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(300px, 1fr))', gap:'20px'}}>
+                        <div className="card">
+                            <h3>Current Track: {track.title} {track.icon}</h3>
+                            <p style={{color:'var(--text-muted)'}}>{track.desc}</p>
+                            <div style={{marginTop:'15px'}}>
+                                <p>Overall Progress: 35%</p>
+                                <div className="progress-container"><div className="progress-bar" style={{width:'35%'}}></div></div>
+                            </div>
+                            <button className="btn btn-primary" style={{marginTop:'15px'}} onClick={() => setPage('learn')}>Continue Learning</button>
+                        </div>
+
+                        <div className="card">
+                            <h3>Next Achievement</h3>
+                            <div style={{display:'flex', alignItems:'center', gap:'10px'}}>
+                                <span style={{fontSize:'30px'}}>🏆</span>
+                                <div>
+                                    <p><b>SQL Ninja</b></p>
+                                    <p style={{fontSize:'0.8rem'}}>Complete 5 SQL Quizzes to unlock</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <h3 style={{margin: '2rem 0 1rem'}}>Practice Lab Highlights</h3>
+                    <Spreadsheet />
+                </div>
+            );
+        };
+
+        // --- MAIN APP COMPONENT ---
+        const App = () => {
+            const [track, setTrack] = useState('MIS');
+            const [page, setPage] = useState('dashboard');
+            const [darkMode, setDarkMode] = useState(false);
+
+            return (
+                <div className={`app-container ${darkMode ? 'dark-mode' : ''}`}>
+                    <nav className="sidebar">
+                        <h2 style={{color:'var(--primary)', marginBottom:'2rem'}}>Data Academy</h2>
+                        
+                        <div style={{marginBottom:'2rem'}}>
+                            <p style={{fontSize:'0.7rem', fontWeight:'bold', color:'var(--text-muted)', marginBottom:'10px'}}>CAREER TRACK</p>
+                            <select value={track} onChange={(e) => setTrack(e.target.value)} style={{width:'100%', padding:'10px', borderRadius:'8px', background:'var(--bg-main)', color:'var(--text-main)', border:'1px solid var(--border)'}}>
+                                <option value="MIS">MIS Executive</option>
+                                <option value="ANALYST">Data Analyst</option>
+                                <option value="SCIENCE">Data Scientist</option>
+                            </select>
+                        </div>
+
+                        <div style={{display:'flex', flexDirection:'column', gap:'10px'}}>
+                            <button className="btn" style={{justifyContent:'flex-start', background: page==='dashboard'?'var(--primary)':'transparent', color: page==='dashboard'?'white':''}} onClick={() => setPage('dashboard')}>🏠 Dashboard</button>
+                            <button className="btn" style={{justifyContent:'flex-start'}} onClick={() => setPage('learn')}>📚 Lessons</button>
+                            <button className="btn" style={{justifyContent:'flex-start'}} onClick={() => setPage('practice')}>💻 Practice Lab</button>
+                            <button className="btn" style={{justifyContent:'flex-start'}} onClick={() => setPage('jobs')}>💼 Jobs Board</button>
+                        </div>
+
+                        <div style={{marginTop:'auto'}}>
+                            <button className="btn" onClick={() => setDarkMode(!darkMode)} style={{width:'100%'}}>
+                                {darkMode ? '☀️ Light Mode' : '🌙 Dark Mode'}
+                            </button>
+                        </div>
+                    </nav>
+
+                    <main className="main-content">
+                        {page === 'dashboard' && <Dashboard activeTrack={track} setPage={setPage} />}
+                        {page === 'learn' && (
+                            <div className="fade-in">
+                                <h2>{COURSES[track].title} Curriculum</h2>
+                                {COURSES[track].modules.map((m, i) => (
+                                    <div key={i} className="card">
+                                        <h4>Module {i+1}: {m}</h4>
+                                        <p>12 Lessons • 8 Hours Content</p>
+                                        <button className="btn btn-primary" style={{marginTop:'10px'}}>Start Module</button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        {page === 'practice' && (
+                            <div className="fade-in">
+                                <h2>Hands-on Practice</h2>
+                                <p>Theory se kuch nahi hota, practice karo!</p>
+                                <div style={{marginTop:'20px'}}>
+                                    <Spreadsheet />
+                                    <div className="card">
+                                        <h3>SQL Query Editor</h3>
+                                        <textarea className="code-font" style={{width:'100%', height:'100px', padding:'10px', marginTop:'10px', background:'#2d2d2d', color:'#fff', borderRadius:'8px'}} defaultValue="SELECT * FROM employees WHERE salary > 50000;"></textarea>
+                                        <button className="btn btn-primary" style={{marginTop:'10px'}} onClick={() => alert('SQL.js Engine Initialized - Results shown in console')}>Run Query</button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </main>
+
+                    <Chatbot currentCourse={track} />
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
